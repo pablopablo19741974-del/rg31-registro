@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RG-31 — Registro de Acceso a Zonas Restringidas</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --accent: #185FA5;
+    --accent-bg: #E6F1FB;
+    --accent-text: #0C447C;
+    --bg: #F5F6F8;
+    --surface: #FFFFFF;
+    --border: #DDE2EA;
+    --text: #1A1D23;
+    --muted: #6B7280;
+    --green-bg: #EAF3DE;
+    --green-text: #3B6D11;
+    --radius: 10px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow); }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .logo svg { width: 18px; height: 18px; fill: none; stroke: white; stroke-width: 2; }
+  .topbar h1 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .topbar p { font-size: 12px; color: var(--muted); }
+  .badge { font-size: 11px; font-weight: 600; background: var(--accent-bg); color: var(--accent-text); padding: 3px 10px; border-radius: 20px; }
+  .container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+  .tabs { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; margin-bottom: 1.5rem; width: fit-content; }
+  .tab { padding: 8px 20px; font-size: 14px; border-radius: 7px; border: none; background: transparent; cursor: pointer; color: var(--muted); font-weight: 500; transition: all 0.15s; }
+  .tab.active { background: var(--accent); color: white; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; box-shadow: var(--shadow); }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group.triple { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  label .req { color: #E24B4A; margin-left: 2px; }
+  input, select, textarea { width: 100%; padding: 9px 12px; font-size: 14px; border: 1px solid var(--border); border-radius: 8px; background: #FAFBFC; color: var(--text); font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(24,95,165,0.12); background: white; }
+  input.error { border-color: #E24B4A; }
+  textarea { resize: vertical; min-height: 80px; }
+  .btn-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+  .btn { padding: 9px 20px; font-size: 14px; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.15s; border: 1px solid var(--border); }
+  .btn:active { transform: scale(0.98); }
+  .btn-ghost { background: transparent; color: var(--muted); }
+  .btn-ghost:hover { background: var(--bg); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: white; }
+  .btn-primary:hover { background: #0C447C; border-color: #0C447C; }
+  .btn-export { background: #3B6D11; border-color: #3B6D11; color: white; }
+  .btn-export:hover { background: #27500A; }
+  .toast { display: none; position: fixed; bottom: 2rem; right: 2rem; padding: 12px 20px; border-radius: var(--radius); font-size: 14px; font-weight: 500; z-index: 9999; box-shadow: 0 4px 16px rgba(0,0,0,0.12); animation: slideUp 0.3s ease; }
+  .toast.success { background: #3B6D11; color: white; }
+  .toast.info { background: var(--accent); color: white; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; box-shadow: var(--shadow); }
+  .stat-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .stat-val { font-size: 26px; font-weight: 700; color: var(--text); margin-top: 4px; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 1rem; align-items: center; }
+  .toolbar input { flex: 1; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px; background: #F8F9FB; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; cursor: pointer; user-select: none; }
+  th:hover { background: #EEF1F5; }
+  th .sort-icon { margin-left: 4px; opacity: 0.4; }
+  th.sorted .sort-icon { opacity: 1; color: var(--accent); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #F0F5FB; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .pill-active { background: var(--accent-bg); color: var(--accent-text); }
+  .pill-done { background: var(--green-bg); color: var(--green-text); }
+  .empty { text-align: center; padding: 3rem; color: var(--muted); font-size: 14px; }
+  .field-hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-group.triple { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .topbar { padding: 0 1rem; }
+    .container { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </div>
+    <div>
+      <h1>Registro de Acceso a Zonas Restringidas</h1>
+      <p>RG-31 · Versión 1 · Aprobado por Pablo Patetta</p>
+    </div>
+  </div>
+  <span class="badge" id="badge-count">— registros</span>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('nuevo')">Nuevo ingreso</button>
+    <button class="tab" onclick="switchTab('historial')">Historial</button>
+  </div>
+
+  <!-- NUEVO INGRESO -->
+  <div id="tab-nuevo">
+    <div class="card">
+      <div class="card-title">Datos del visitante</div>
+      <div class="form-grid">
+
+        <div class="form-group triple">
+          <div class="form-group">
+            <label>Fecha <span class="req">*</span></label>
+            <input type="date" id="f-fecha" />
+          </div>
+          <div class="form-group">
+            <label>Hora de ingreso <span class="req">*</span></label>
+            <input type="time" id="f-hora-in" />
+          </div>
+          <div class="form-group">
+            <label>Hora de egreso</label>
+            <input type="time" id="f-hora-out" />
+            <span class="field-hint">Completar al momento de la salida</span>
+          </div>
+        </div>
+
+        <div class="form-group full">
+          <label>Nombre y apellido <span class="req">*</span></label>
+          <input type="text" id="f-nombre" placeholder="Nombre completo del visitante" />
+        </div>
+
+        <div class="form-group">
+          <label>Celular Nº</label>
+          <input type="tel" id="f-cel" placeholder="Ej: 099 123 456" />
+        </div>
+
+        <div class="form-group">
+          <label>Empresa / Organización</label>
+          <input type="text" id="f-empresa" placeholder="Empresa o entidad" />
+        </div>
+
+        <div class="form-group full">
+          <label>Persona / Área que visita</label>
+          <input type="text" id="f-visita" placeholder="Contacto interno o área de destino" />
+        </div>
+
+        <div class="form-group full">
+          <label>Cometido / Motivo <span class="req">*</span></label>
+          <textarea id="f-cometido" placeholder="Describir el motivo del ingreso a la zona restringida..."></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="clearForm()">Limpiar</button>
+        <button class="btn btn-primary" onclick="saveRecord()">Registrar ingreso</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORIAL -->
+  <div id="tab-historial" style="display:none">
+    <div class="stats-row">
+      <div class="stat">
+        <div class="stat-label">Total ingresos</div>
+        <div class="stat-val" id="stat-total">0</div>
+        <div class="stat-sub">todos los períodos</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Sin hora de egreso</div>
+        <div class="stat-val" id="stat-open">0</div>
+        <div class="stat-sub">accesos activos</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Este mes</div>
+        <div class="stat-val" id="stat-month">0</div>
+        <div class="stat-sub" id="stat-month-label">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Este año</div>
+        <div class="stat-val" id="stat-year">0</div>
+        <div class="stat-sub" id="stat-year-label">—</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="search-input" placeholder="Buscar por nombre, empresa, motivo..." oninput="renderTable()" />
+      <button class="btn btn-export" onclick="exportExcel()">⬇ Exportar a Excel</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="sortBy('fecha')" id="th-fecha">Fecha <span class="sort-icon">↕</span></th>
+              <th>Ingreso</th>
+              <th>Egreso</th>
+              <th onclick="sortBy('nombre')" id="th-nombre">Nombre <span class="sort-icon">↕</span></th>
+              <th>Celular</th>
+              <th onclick="sortBy('empresa')" id="th-empresa">Empresa <span class="sort-icon">↕</span></th>
+              <th>Visita a</th>
+              <th>Cometido</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const INITIAL = [
+  {fecha:"2025-01-22",horaIn:"11:00",horaOut:"",nombre:"Liga Sanitaria",celular:"24014141",empresa:"-",visita:"",cometido:"Mantenimiento"},
+  {fecha:"2025-01-29",horaIn:"12:00",horaOut:"",nombre:"Jesus Calzadilla - Refrigeracion",celular:"98353374",empresa:"-",visita:"",cometido:"Mantenimiento aire acondicionado"},
+  {fecha:"2025-03-12",horaIn:"14:00",horaOut:"",nombre:"Miguel Deocampo",celular:"-",empresa:"-",visita:"",cometido:"Visita"},
+  {fecha:"2025-03-24",horaIn:"16:00",horaOut:"",nombre:"Marcos Aguiar - Electricista",celular:"92547485",empresa:"-",visita:"",cometido:"Mantenimiento"},
+  {fecha:"2025-04-01",horaIn:"12:00",horaOut:"",nombre:"Marcos Aguiar - Electricista",celular:"92547485",empresa:"-",visita:"",cometido:"Mantenimiento"},
+  {fecha:"2025-05-02",horaIn:"10:00",horaOut:"",nombre:"Jesus Calzadilla - Refrigeracion",celular:"98353374",empresa:"-",visita:"",cometido:"Mantenimiento aire acondicionado"},
+  {fecha:"2025-05-02",horaIn:"14:00",horaOut:"",nombre:"Marcos Aguiar - Electricista",celular:"92547485",empresa:"-",visita:"",cometido:"Control - instalacion electrica"},
+  {fecha:"2025-05-28",horaIn:"14:00",horaOut:"",nombre:"Marcos Aguiar - Electricista",celular:"92547485",empresa:"-",visita:"",cometido:"Mantenimiento"},
+  {fecha:"2025-06-02",horaIn:"12:00",horaOut:"",nombre:"Marcos Aguiar - Electricista",celular:"92547485",empresa:"-",visita:"",cometido:"Mantenimiento"},
+  {fecha:"2025-06-09",horaIn:"14:00",horaOut:"",nombre:"Jesus Calzadilla - Refrigeracion",celular:"98353374",empresa:"-",visita:"",cometido:"Mantenimiento aire acondicionado"},
+  {fecha:"2025-06-17",horaIn:"10:30",horaOut:"",nombre:"Guillermo Brum - Cliente",celular:"97171010",empresa:"Ayax",visita:"",cometido:"Visita"},
+  {fecha:"2025-06-24",horaIn:"16:00",horaOut:"",nombre:"Marcos Aguiar - Electricista",celular:"92547485",empresa:"-",visita:"",cometido:"Mantenimiento Montacargas"},
+  {fecha:"2025-07-29",horaIn:"13:00",horaOut:"",nombre:"Jesus Calzadilla",celular:"98353374",empresa:"-",visita:"",cometido:"Mantenimiento trituradora"},
+  {fecha:"2025-08-04",horaIn:"13:00",horaOut:"",nombre:"Jesus Calzadilla",celular:"98353374",empresa:"-",visita:"",cometido:"Reparacion trituradora"},
+  {fecha:"2025-08-26",horaIn:"10:00",horaOut:"",nombre:"Juan Rodriguez",celular:"26193133",empresa:"CES Alarmas",visita:"",cometido:"Chequeo de barrera porton deposito"},
+  {fecha:"2025-09-11",horaIn:"16:00",horaOut:"",nombre:"Mauricio Favaro",celular:"94751544",empresa:"Area Info",visita:"",cometido:"Camaras Vigilancia"},
+  {fecha:"2025-10-22",horaIn:"09:30",horaOut:"11:30",nombre:"Guillermo",celular:"99408818",empresa:"Cormetal Cortinas",visita:"Gonzalo Menendez",cometido:"Reparacion Cortina Puerta Principal"},
+  {fecha:"2025-11-07",horaIn:"09:30",horaOut:"12:30",nombre:"Irene",celular:"99255189",empresa:"-",visita:"Nicolas Silva",cometido:"Limpieza del salon de ventas y oficinas"},
+  {fecha:"2025-11-17",horaIn:"16:30",horaOut:"15:30",nombre:"Mauricio Favaro",celular:"94751544",empresa:"Area Info",visita:"Nicolas Silva",cometido:"Camaras Vigilancia"},
+  {fecha:"2025-11-20",horaIn:"13:00",horaOut:"14:00",nombre:"Julio Fernandez",celular:"98850200",empresa:"-",visita:"Nicolas Silva",cometido:"Visita"},
+  {fecha:"2026-01-22",horaIn:"13:00",horaOut:"13:30",nombre:"Ramiro",celular:"2619 3133",empresa:"CES Alarmas",visita:"Nicolas Silva",cometido:"Control - camaras"},
+  {fecha:"2026-01-29",horaIn:"14:00",horaOut:"14:30",nombre:"Mauricio Favaro",celular:"94751544",empresa:"Area Info",visita:"Nicolas Silva",cometido:"Problemas con WIFI"},
+  {fecha:"2026-02-05",horaIn:"09:30",horaOut:"12:30",nombre:"TP Enrique Baltar",celular:"99243405",empresa:"TP Enrique Baltar",visita:"Nicolas Silva",cometido:"Capacitacion SYSO"},
+  {fecha:"2026-02-12",horaIn:"09:30",horaOut:"17:30",nombre:"Rosana Pisano",celular:"-",empresa:"LSQA",visita:"Nicolas Silva",cometido:"Auditoria Normas ISO"},
+  {fecha:"2026-02-13",horaIn:"17:30",horaOut:"18:00",nombre:"Julio Fernandez",celular:"-",empresa:"-",visita:"Nicolas Silva",cometido:"Revision de equipos a reparar"},
+];
+
+const STORAGE_KEY = "rg31_records";
+let records = [];
+let sortField = "fecha";
+let sortAsc = false;
+
+function load() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    records = saved ? JSON.parse(saved) : [...INITIAL];
+  } catch(e) { records = [...INITIAL]; }
+  updateBadge();
+}
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch(e) {}
+  updateBadge();
+}
+
+function updateBadge() {
+  document.getElementById("badge-count").textContent = records.length + " registros";
+}
+
+function fmtDate(d) {
+  if (!d) return "-";
+  const p = d.split("-");
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d;
+}
+
+function setDefaults() {
+  const now = new Date();
+  document.getElementById("f-fecha").value = now.toISOString().slice(0,10);
+  document.getElementById("f-hora-in").value = now.toTimeString().slice(0,5);
+  document.getElementById("f-hora-out").value = "";
+}
+
+function clearForm() {
+  ["f-nombre","f-cel","f-empresa","f-visita","f-cometido"].forEach(id => {
+    document.getElementById(id).value = "";
+    document.getElementById(id).classList.remove("error");
+  });
+  setDefaults();
+}
+
+function showToast(msg, type = "success") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "toast " + type;
+  t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 3000);
+}
+
+function saveRecord() {
+  const nombre = document.getElementById("f-nombre").value.trim();
+  const fecha = document.getElementById("f-fecha").value;
+  const horaIn = document.getElementById("f-hora-in").value;
+  const cometido = document.getElementById("f-cometido").value.trim();
+  let valid = true;
+
+  ["f-nombre","f-fecha","f-hora-in","f-cometido"].forEach(id => {
+    document.getElementById(id).classList.remove("error");
+  });
+
+  if (!nombre) { document.getElementById("f-nombre").classList.add("error"); valid = false; }
+  if (!fecha) { document.getElementById("f-fecha").classList.add("error"); valid = false; }
+  if (!horaIn) { document.getElementById("f-hora-in").classList.add("error"); valid = false; }
+  if (!cometido) { document.getElementById("f-cometido").classList.add("error"); valid = false; }
+
+  if (!valid) { showToast("Completá los campos obligatorios marcados en rojo.", "info"); return; }
+
+  records.unshift({
+    fecha,
+    horaIn,
+    horaOut: document.getElementById("f-hora-out").value,
+    nombre,
+    celular: document.getElementById("f-cel").value.trim() || "-",
+    empresa: document.getElementById("f-empresa").value.trim() || "-",
+    visita: document.getElementById("f-visita").value.trim() || "-",
+    cometido,
+  });
+
+  save();
+  clearForm();
+  showToast("Ingreso registrado correctamente.");
+}
+
+function sortBy(field) {
+  if (sortField === field) { sortAsc = !sortAsc; }
+  else { sortField = field; sortAsc = true; }
+  document.querySelectorAll("th").forEach(th => th.classList.remove("sorted"));
+  const el = document.getElementById("th-" + field);
+  if (el) el.classList.add("sorted");
+  renderTable();
+}
+
+function renderTable() {
+  const q = (document.getElementById("search-input").value || "").toLowerCase();
+  let filtered = records.filter(r =>
+    [r.nombre, r.empresa, r.cometido, r.visita].some(v => v && v.toLowerCase().includes(q))
+  );
+  filtered.sort((a, b) => {
+    let va = a[sortField] || "", vb = b[sortField] || "";
+    return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+
+  const tbody = document.getElementById("table-body");
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty">Sin registros encontrados</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td style="white-space:nowrap;font-weight:500">${fmtDate(r.fecha)}</td>
+      <td>${r.horaIn || "-"}</td>
+      <td>${r.horaOut || "-"}</td>
+      <td style="white-space:nowrap">${r.nombre || "-"}</td>
+      <td style="white-space:nowrap">${r.celular || "-"}</td>
+      <td>${r.empresa || "-"}</td>
+      <td>${r.visita || "-"}</td>
+      <td style="max-width:200px">${r.cometido || "-"}</td>
+      <td><span class="pill ${r.horaOut ? 'pill-done' : 'pill-active'}">${r.horaOut ? "Egresó" : "Activo"}</span></td>
+    </tr>
+  `).join("");
+}
+
+function updateStats() {
+  const now = new Date();
+  const thisMonth = now.getMonth();
+  const thisYear = now.getFullYear();
+  const monthNames = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+
+  document.getElementById("stat-total").textContent = records.length;
+  document.getElementById("stat-open").textContent = records.filter(r => !r.horaOut).length;
+
+  const month = records.filter(r => {
+    const d = new Date(r.fecha);
+    return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
+  }).length;
+  document.getElementById("stat-month").textContent = month;
+  document.getElementById("stat-month-label").textContent = monthNames[thisMonth] + " " + thisYear;
+
+  const year = records.filter(r => new Date(r.fecha).getFullYear() === thisYear).length;
+  document.getElementById("stat-year").textContent = year;
+  document.getElementById("stat-year-label").textContent = "año " + thisYear;
+}
+
+function exportExcel() {
+  const ws_data = [
+    ["Fecha", "Hora Ingreso", "Hora Egreso", "Nombre", "Celular Nº", "Empresa / Organización", "Persona / Área que visita", "Cometido"]
+  ];
+  records.forEach(r => {
+    ws_data.push([r.fecha, r.horaIn, r.horaOut || "", r.nombre, r.celular, r.empresa, r.visita, r.cometido]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(ws_data);
+
+  ws["!cols"] = [14,13,13,32,14,28,28,40].map(w => ({wch: w}));
+
+  XLSX.utils.book_append_sheet(wb, ws, "Registros");
+
+  const info_data = [
+    ["RG-31 - Registro de Acceso a Zonas Restringidas"],
+    ["Versión 1 | Aprobado por: Pablo Patetta | Fecha: 08/04/21"],
+    [],
+    ["Exportado el: " + new Date().toLocaleString("es-UY")],
+    ["Total de registros: " + records.length],
+  ];
+  const ws_info = XLSX.utils.aoa_to_sheet(info_data);
+  ws_info["!cols"] = [{wch: 60}];
+  XLSX.utils.book_append_sheet(wb, ws_info, "Info");
+
+  const today = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `RG-31_Registro_Acceso_${today}.xlsx`);
+  showToast("Archivo Excel exportado correctamente.");
+}
+
+function switchTab(tab) {
+  document.getElementById("tab-nuevo").style.display = tab === "nuevo" ? "block" : "none";
+  document.getElementById("tab-historial").style.display = tab === "historial" ? "block" : "none";
+  document.querySelectorAll(".tab").forEach((el, i) => {
+    el.classList.toggle("active", (i === 0 && tab === "nuevo") || (i === 1 && tab === "historial"));
+  });
+  if (tab === "historial") { updateStats(); renderTable(); }
+}
+
+load();
+setDefaults();
+</script>
+</body>
+</html>
